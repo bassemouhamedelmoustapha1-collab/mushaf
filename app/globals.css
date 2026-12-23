@@ -1,0 +1,316 @@
+@import "tailwindcss";
+
+/*
+ * MUSHAF design tokens.
+ * Three themes: light (default), dark, night (reading, warm and dim).
+ * Components consume semantic tokens only (--bg, --fg, ...), never raw hex.
+ */
+
+@theme {
+  --color-forest-900: #102f28;
+  --color-forest-700: #1c493b;
+  --color-ivory: #f7f4eb;
+  --color-gold: #c6a66a;
+  --color-ink: #151916;
+
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-quran: var(--font-amiri), "Noto Naskh Arabic", "Traditional Arabic", serif;
+
+  --ease-quiet: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+:root,
+[data-theme="light"] {
+  --bg: #f7f4eb;
+  --surface: #fdfbf5;
+  --fg: #151916;
+  --fg-muted: #5b6259;
+  --brand: #1c493b;
+  --brand-strong: #102f28;
+  --accent: #c6a66a;
+  --border: rgb(16 47 40 / 0.12);
+  --focus: #c6a66a;
+  --quran-fg: #151916;
+  color-scheme: light;
+}
+
+[data-theme="dark"] {
+  --bg: #151916;
+  --surface: #1b211e;
+  --fg: #f1eee4;
+  --fg-muted: #a6ada4;
+  --brand: #c6a66a;
+  --brand-strong: #e0c58f;
+  --accent: #c6a66a;
+  --border: rgb(241 238 228 / 0.1);
+  --focus: #e0c58f;
+  --quran-fg: #f1eee4;
+  color-scheme: dark;
+}
+
+/* Night reading: low luminance, warm, no pure white anywhere. */
+[data-theme="night"] {
+  --bg: #0e110f;
+  --surface: #141916;
+  --fg: #e6d9b8;
+  --fg-muted: #9a8e72;
+  --brand: #b8975c;
+  --brand-strong: #d2b377;
+  --accent: #b8975c;
+  --border: rgb(230 217 184 / 0.08);
+  --focus: #d2b377;
+  --quran-fg: #e9dcbb;
+  color-scheme: dark;
+}
+
+/*
+ * Landing page: Reelmark layout and palette in light theme, MUSHAF content.
+ * Dark and night keep the MUSHAF palette; only the shapes and fonts change.
+ */
+[data-theme="light"] .mushaf-landing {
+  --bg: #f5f8ef;
+  --surface: #ffffff;
+  --fg: #101410;
+  --fg-muted: #5e5e61;
+  --brand: #08482d;
+  --brand-strong: #08482d;
+  --accent: #08482d;
+  --border: rgb(16 20 16 / 0.1);
+  --focus: #08482d;
+  --mint: #dae7c7;
+  --quran-fg: #101410;
+}
+[data-theme="dark"] .mushaf-landing,
+[data-theme="night"] .mushaf-landing {
+  --mint: rgb(198 166 106 / 0.14);
+}
+.mushaf-landing {
+  --mint: #dae7c7;
+  min-height: 100dvh;
+  background: var(--bg);
+  color: var(--fg);
+}
+.mushaf-landing h1,
+.mushaf-landing h2 {
+  font-family: var(--font-inter-tight), var(--font-sans), sans-serif;
+  letter-spacing: -0.03em;
+}
+.mushaf-landing .lp-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  font-weight: 500;
+  white-space: nowrap;
+  text-decoration: none;
+  transition: filter 0.2s ease;
+}
+.mushaf-landing .lp-pill:hover { filter: brightness(1.08); }
+.mushaf-landing .lp-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  background: var(--mint);
+  color: var(--brand);
+  padding: 0.45rem 1rem;
+  font-size: 0.8rem;
+  font-weight: 500;
+}
+.mushaf-landing .lp-ring {
+  display: inline-flex;
+  padding: 0.35rem;
+  border: 2px dashed var(--brand);
+  border-radius: 999px;
+}
+.mushaf-landing .lp-cta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--brand);
+  color: var(--bg);
+  padding: 0.95rem 1.75rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+.mushaf-landing .lp-note {
+  position: absolute;
+  font-family: "Caveat", cursive;
+  font-weight: 600;
+  font-size: clamp(1.4rem, 2.4vw, 2.3rem);
+  line-height: 1.05;
+  color: var(--brand);
+  pointer-events: none;
+  z-index: 1100;
+}
+
+/* Curved carousel of MUSHAF themes. */
+.mc-band {
+  position: absolute;
+  inset: 0;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: grab;
+}
+.mc-card {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: calc(var(--cu, 1px) * 10);
+  padding: calc(var(--cu, 1px) * 20);
+  text-align: center;
+}
+.mc-card-green { background: var(--brand); color: var(--bg); }
+.mc-card-mint { background: var(--mint); color: var(--brand); }
+.mc-num {
+  font-size: calc(var(--cu, 1px) * 16);
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+.mc-label {
+  font-family: var(--font-inter-tight), var(--font-sans), sans-serif;
+  font-weight: 700;
+  font-size: calc(var(--cu, 1px) * 34);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  font-size: calc(var(--cu, 1px) * 28);
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  max-width: 100%;
+}
+.mc-wrap { position: relative; width: 100%; height: clamp(250px, 56vw, 560px); overflow: hidden; isolation: isolate; }
+
+/* Page entry: a short rise and fade for every public page. */
+@keyframes page-rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+.page-enter { animation: page-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
+
+/* Mushaf page preview: leaves turn one after another. Decorative only, no text. */
+.lp-book {
+  position: relative;
+  width: min(18rem, 80vw);
+  aspect-ratio: 3 / 4;
+  margin: 0 auto;
+  perspective: 1400px;
+}
+.lp-leaf {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  backface-visibility: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0 1.25rem 1.25rem 0;
+  background: var(--surface);
+  box-shadow: 0 30px 60px -30px rgb(8 72 45 / 0.35);
+  padding: 2rem 1.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  animation: lp-turn 9s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+.lp-leaf:nth-child(2) { animation-delay: -3s; }
+.lp-leaf:nth-child(3) { animation-delay: -6s; }
+.lp-leaf i {
+  display: block;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--mint);
+}
+@keyframes lp-turn {
+  0%, 12% { transform: rotateY(0deg); }
+  40%, 60% { transform: rotateY(-165deg); }
+  88%, 100% { transform: rotateY(0deg); }
+}
+
+/* Gentle float for decorative marks. */
+@keyframes lp-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-8px); }
+}
+.lp-float { animation: lp-float 6s ease-in-out infinite; }
+
+/* Filled rule under a page title. */
+.lp-rule {
+  display: block;
+  height: 2px;
+  width: 4rem;
+  margin-top: 1.25rem;
+  background: var(--brand);
+  transform-origin: left;
+  animation: lp-grow 1.2s 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes lp-grow {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+
+/* Hero entrance (from the Reelmark sequence): badge pops, headline lines rise out of a blur, subline fades, cards rise. */
+.hero-line { display: block; }
+.hero-line-1 { animation: hero-rise 0.9s 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.hero-line-2 { animation: hero-rise 0.9s 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes hero-rise {
+  from { opacity: 0; filter: blur(12px); transform: translateY(40px); }
+  to { opacity: 1; filter: blur(0); transform: none; }
+}
+.hero-pop { animation: hero-pop 0.6s 0.2s cubic-bezier(0.34, 1.4, 0.64, 1) both; }
+@keyframes hero-pop {
+  from { opacity: 0; transform: scale(0.8); }
+  to { opacity: 1; transform: none; }
+}
+.hero-fade { animation: hero-fade 0.9s 0.9s ease both; }
+@keyframes hero-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.hero-band { animation: hero-band 1s 0.5s cubic-bezier(0.22, 1, 0.36, 1) both; }
+@keyframes hero-band {
+  from { opacity: 0; transform: translateY(60px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Hand-drawn strokes that draw themselves in. */
+.lp-doodle { overflow: visible; pointer-events: none; z-index: 1200; }
+.hero-draw {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: hero-draw 1.2s 1.2s ease-out forwards;
+}
+@keyframes hero-draw {
+  to { stroke-dashoffset: 0; }
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 3px;
+  }
+}
+
+/* Respect the user's motion preference everywhere. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
