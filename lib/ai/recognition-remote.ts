@@ -12,6 +12,8 @@ import { notConfiguredRecognition, type RecognitionAdapter, type RecognitionOutc
 
 export interface RemoteOptions {
   baseUrl: string;
+  /** Shared secret sent as X-Reco-Token; must match RECO_TOKEN on the service. */
+  token?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
 }
@@ -36,7 +38,8 @@ export function createRemoteRecognition(options: RemoteOptions): RecognitionAdap
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
-        const res = await fetchImpl(url, { method: "POST", body: form, signal: controller.signal });
+        const headers: Record<string, string> = options.token ? { "X-Reco-Token": options.token } : {};
+        const res = await fetchImpl(url, { method: "POST", body: form, headers, signal: controller.signal });
         if (!res.ok) return recognitionFailure(classifyRecognitionStatus(res.status));
 
         const data = (await res.json()) as { transcript?: unknown };
@@ -57,5 +60,5 @@ export function createRemoteRecognition(options: RemoteOptions): RecognitionAdap
 export function recognitionFromEnv(env: Record<string, string | undefined>): RecognitionAdapter {
   const baseUrl = env.RECOGNITION_URL?.trim();
   if (!baseUrl) return notConfiguredRecognition;
-  return createRemoteRecognition({ baseUrl });
+  return createRemoteRecognition({ baseUrl, token: env.RECOGNITION_TOKEN?.trim() || undefined });
 }

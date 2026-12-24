@@ -42,3 +42,9 @@ end $$;
 
 -- Anonymous users get nothing from user tables (no policy = no rows).
 -- Reference tables are read-only: no insert/update/delete policies exist for them.
+
+-- recitation_tests: own rows only (no update policy: results are not edited).
+alter table recitation_tests enable row level security;
+create policy "own_rows_select" on recitation_tests for select to authenticated using (user_id = auth.uid());
+create policy "own_rows_insert" on recitation_tests for insert to authenticated with check (user_id = auth.uid());
+create policy "own_rows_delete" on recitation_tests for delete to authenticated using (user_id = auth.uid());

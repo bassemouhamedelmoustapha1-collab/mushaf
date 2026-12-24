@@ -77,3 +77,29 @@ def test_audio_is_passed_to_the_recognizer() -> None:
     rec = FakeRecognizer(result="ok")
     post(client_with(rec), b"RIFFdata")
     assert rec.seen == [b"RIFFdata"]
+
+
+def test_token_required_when_configured(monkeypatch) -> None:
+    monkeypatch.setenv("RECO_TOKEN", "secret-token")
+    rec = FakeRecognizer(result="ok")
+    client = client_with(rec)
+    missing = post(client, b"audio")
+    assert missing.status_code == 401
+    wrong = client.post(
+        "/v1/recognize",
+        files={"audio": ("r", b"audio", "application/octet-stream")},
+        headers={"X-Reco-Token": "nope"},
+    )
+    assert wrong.status_code == 401
+    assert rec.seen == []
+    right = client.post(
+        "/v1/recognize",
+        files={"audio": ("r", b"audio", "application/octet-stream")},
+        headers={"X-Reco-Token": "secret-token"},
+    )
+    assert right.status_code == 200
+
+
+def test_no_token_needed_when_not_configured(monkeypatch) -> None:
+    monkeypatch.delenv("RECO_TOKEN", raising=False)
+    assert post(client_with(FakeRecognizer(result="x")), b"audio").status_code == 200

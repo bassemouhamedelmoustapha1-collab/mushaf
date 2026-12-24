@@ -189,3 +189,16 @@ create table if not exists achievements (
   unlocked_at timestamptz not null default now(),
   unique (user_id, code)
 );
+
+-- Result of a reading test: counts and verses to review, computed from the transcript.
+create table if not exists recitation_tests (
+  id               uuid primary key default gen_random_uuid(),
+  user_id          uuid not null references auth.users(id) on delete cascade,
+  page             smallint not null check (page between 1 and 604),
+  words_total      integer not null check (words_total >= 0),
+  words_found      integer not null check (words_found >= 0 and words_found <= words_total),
+  verses_to_review jsonb not null default '[]'::jsonb,
+  transcript       text not null,
+  created_at       timestamptz not null default now()
+);
+create index if not exists recitation_tests_user_idx on recitation_tests (user_id, created_at);

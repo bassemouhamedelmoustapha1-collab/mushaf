@@ -15,9 +15,11 @@ Contract (used by lib/ai/recognition-remote.ts in the web app):
 
 from __future__ import annotations
 
+import hmac
+import os
 from typing import Optional
 
-from fastapi import FastAPI, File, Form, UploadFile
+from fastapi import FastAPI, File, Form, Header, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
@@ -41,11 +43,18 @@ def create_app(recognizer: Optional[Recognizer] = None) -> FastAPI:
     def health() -> dict:
         return {"status": "ok"}
 
+    # Shared secret: when RECO_TOKEN is set, every request must send it in X-Reco-Token.
+    # Without it, anyone on the internet could run the model at your expense.
+    token = os.environ.get("RECO_TOKEN", "")
+
     @app.post("/v1/recognize")
     async def recognize(
         audio: UploadFile = File(...),
         expected: str = Form(""),
+        x_reco_token: Optional[str] = Header(None),
     ) -> JSONResponse:
+        if token and not hmac.compare_digest(x_reco_token or "", token):
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
         if len(expected) > MAX_EXPECTED_CHARS:
             return JSONResponse({"error": "expected_too_long"}, status_code=422)
 

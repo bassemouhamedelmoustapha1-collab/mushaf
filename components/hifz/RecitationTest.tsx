@@ -5,6 +5,7 @@ import { RECOGNITION_MESSAGES } from "../../lib/ai/errors";
 import type { RecognitionOutcome } from "../../lib/ai/providers";
 import { compareRecitation } from "../../lib/quran/compare";
 import type { PageVerse } from "../../lib/quran/page";
+import { saveRecitationTest } from "../../app/memorisation/test/actions";
 
 interface Props {
   page: number;
@@ -18,6 +19,7 @@ export function RecitationTest({ page, verses, recognitionAvailable }: Props) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [error, setError] = useState<string | null>(null);
   const [transcript, setTranscript] = useState<string | null>(null);
+  const [saveMessage, setSaveMessage] = useState<string | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
 
@@ -42,6 +44,7 @@ export function RecitationTest({ page, verses, recognitionAvailable }: Props) {
   async function start() {
     setError(null);
     setTranscript(null);
+    setSaveMessage(null);
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream);
@@ -74,6 +77,8 @@ export function RecitationTest({ page, verses, recognitionAvailable }: Props) {
       const outcome = (await res.json()) as RecognitionOutcome | { ok: false; message: string };
       if (outcome.ok) {
         setTranscript(outcome.transcript);
+        const saved = await saveRecitationTest(page, outcome.transcript);
+        setSaveMessage(saved.ok ? "Résultat enregistré dans votre suivi." : saved.message);
       } else {
         setError(outcome.message);
       }
@@ -139,6 +144,7 @@ export function RecitationTest({ page, verses, recognitionAvailable }: Props) {
       {comparison && transcript !== null ? (
         <section className="space-y-6 rounded-3xl border border-[color:var(--border)] p-8">
           <h2 className="text-xl font-semibold">Résultat de la lecture</h2>
+          {saveMessage ? <p className="text-sm text-[color:var(--fg-muted)]">{saveMessage}</p> : null}
           <p className="text-[color:var(--fg-muted)]">
             {comparison.found} mot{comparison.found > 1 ? "s" : ""} retrouvé{comparison.found > 1 ? "s" : ""} sur{" "}
             {comparison.checks.length}. La reconnaissance peut se tromper : vérifiez en réécoutant.
