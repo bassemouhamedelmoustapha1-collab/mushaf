@@ -1,100 +1,120 @@
-// Imports the Quran text from a local file in the Tanzil pipe format:
-//   surah|verse|text
-// The text is NOT bundled with this project and is NEVER generated.
-// Obtain the file from the official Tanzil download (check its license first),
-// then run:  node scripts/import-quran.mjs <path-to-tanzil-file> [output.sql]
-//
-// The script validates the structure (114 surahs, 6236 verses, sequential numbering)
-// and writes SQL that loads the reference tables. It does not touch user tables.
+// Imports the Quran from two official Tanzil files (license: CC BY 3.0):
+//   1. the text, pipe format "surah|verse|text" (quran-uthmani.txt)
+//   2. the metadata XML (quran-data.xml): sura names, juz, hizb (quarters), pages
+// Nothing is generated or guessed: every value comes from these two files.
+// Usage: node scripts/import-quran.mjs <text-file> <metadata-xml> [output.sql]
 
 import { readFileSync, writeFileSync } from "node:fs";
 
 const EXPECTED_SURAHS = 114;
 const EXPECTED_VERSES = 6236;
 
-const args = process.argv.slice(2).filter((a) => a !== "--allow-placeholders");
-const allowPlaceholders = process.argv.includes("--allow-placeholders");
-const [inputPath, outputPath = "db/seed/quran.sql"] = args;
-
-if (!inputPath) {
-  console.error("Usage: node scripts/import-quran.mjs <tanzil-file> [output.sql] [--allow-placeholders]");
+const [textPath, metaPath, outputPath = "db/seed/quran.sql"] = process.argv.slice(2);
+if (!textPath || !metaPath) {
+  console.error("Usage: node scripts/import-quran.mjs <text-file> <metadata-xml> [output.sql]");
   process.exit(1);
 }
 
-// juz, hizb, page, surah names and revelation type are NOT in the text file.
-// Inserting guessed values would corrupt the reference data, so the import
-// refuses to run until a metadata source is wired in, unless explicitly overridden.
-if (!allowPlaceholders) {
-  console.error(
-    "Refusing to import: juz/hizb/page/surah names are not in the text file.\n" +
-      "Add a verified metadata source first, or pass --allow-placeholders for a dry run only.",
-  );
-  process.exit(1);
-}
-
-const lines = readFileSync(inputPath, "utf8")
+// ---------- 1. Text ----------
+const verseLines = readFileSync(textPath, "utf8")
   .split(/\r?\n/)
   .map((l) => l.replace(/^\uFEFF/, "").trim())
-  .filter((l) => l.length > 0 && !l.startsWith("#"));
+  .filter((l) => /^\d+\|\d+\|/.test(l));
 
-/** @type {Map<number, {number: number, verses: {number: number, text: string}[]}>} */
-const surahs = new Map();
+/** @type {Map<string, string>} key "surah:verse" -> text */
+const texts = new Map();
+for (const line of verseLines) {
+  const [s, v, ...rest] = line.split("|");
+  const text = rest.join("|");
+  if (!text) throw new Error(`Empty verse text at ${s}:${v}`);
+  const key = `${Number(s)}:${Number(v)}`;
+  if (texts.has(key)) throw new Error(`Duplicate verse ${key}`);
+  texts.set(key, text);
+}
+if (texts.size !== EXPECTED_VERSES) {
+  throw new Error(`Expected ${EXPECTED_VERSES} verses, found ${texts.size}`);
+}
 
-for (const [index, line] of lines.entries()) {
-  const parts = line.split("|");
-  if (parts.length !== 3) {
-    throw new Error(`Line ${index + 1}: expected 3 fields separated by "|", got ${parts.length}`);
+// ---------- 2. Metadata ----------
+const xml = readFileSync(metaPath, "utf8");
+const attrs = (tag) => [...xml.matchAll(new RegExp(`<${tag} ([^>]*?)/?>`, "g"))].map((m) => {
+  const out = {};
+  for (const a of m[1].matchAll(/(\w+)="([^"]*)"/g)) out[a[1]] = a[2];
+  return out;
+});
+
+const suraEntries = attrs("sura");
+if (suraEntries.length !== EXPECTED_SURAHS) {
+  throw new Error(`Metadata: expected ${EXPECTED_SURAHS} suras, found ${suraEntries.length}`);
+}
+const suras = suraEntries.map((s) => ({
+  number: Number(s.index),
+  verseCount: Number(s.ayas),
+  nameArabic: s.name,
+  nameLatin: s.tname,
+  revelation: s.type.toLowerCase() === "meccan" ? "meccan" : "medinan",
+}));
+
+// Boundaries: a juz/page/quarter starts at (sura, aya). The unit of a verse is the
+// last boundary at or before it.
+const boundaries = (tag) =>
+  attrs(tag)
+    .map((e) => ({ index: Number(e.index), sura: Number(e.sura), aya: Number(e.aya) }))
+    .sort((a, b) => a.sura - b.sura || a.aya - b.aya);
+
+const juzB = boundaries("juz");
+const quarterB = boundaries("quarter");
+const pageB = boundaries("page");
+if (juzB.length !== 30) throw new Error(`Metadata: expected 30 juz, found ${juzB.length}`);
+if (quarterB.length !== 240) throw new Error(`Metadata: expected 240 quarters, found ${quarterB.length}`);
+if (pageB.length !== 604) throw new Error(`Metadata: expected 604 pages, found ${pageB.length}`);
+
+function unitOf(bounds, sura, aya) {
+  let found = bounds[0];
+  for (const b of bounds) {
+    if (b.sura < sura || (b.sura === sura && b.aya <= aya)) found = b;
+    else break;
   }
-  const [surahRaw, verseRaw, text] = parts;
-  const surah = Number(surahRaw);
-  const verse = Number(verseRaw);
-  if (!Number.isInteger(surah) || !Number.isInteger(verse) || !text) {
-    throw new Error(`Line ${index + 1}: invalid surah/verse number or empty text`);
-  }
-  if (!surahs.has(surah)) surahs.set(surah, { number: surah, verses: [] });
-  surahs.get(surah).verses.push({ number: verse, text });
+  return found.index;
 }
 
-if (surahs.size !== EXPECTED_SURAHS) {
-  throw new Error(`Expected ${EXPECTED_SURAHS} surahs, found ${surahs.size}`);
-}
-
-let total = 0;
-for (const surah of surahs.values()) {
-  surah.verses.sort((a, b) => a.number - b.number);
-  surah.verses.forEach((v, i) => {
-    if (v.number !== i + 1) {
-      throw new Error(`Surah ${surah.number}: verse numbering gap at ${i + 1}`);
-    }
-  });
-  total += surah.verses.length;
-}
-
-if (total !== EXPECTED_VERSES) {
-  throw new Error(`Expected ${EXPECTED_VERSES} verses, found ${total}`);
-}
-
+// ---------- 3. Build rows (values only from the files) ----------
 const sqlString = (s) => `'${s.replace(/'/g, "''")}'`;
+const surahRows = suras.map(
+  (s) => `  (${s.number}, ${sqlString(s.nameArabic)}, ${sqlString(s.nameLatin)}, ${s.verseCount}, '${s.revelation}')`,
+);
+
+const verseRows = [];
+let total = 0;
+for (const s of suras) {
+  for (let v = 1; v <= s.verseCount; v++) {
+    const text = texts.get(`${s.number}:${v}`);
+    if (text === undefined) throw new Error(`Missing text for ${s.number}:${v}`);
+    const juz = unitOf(juzB, s.number, v);
+    const quarter = unitOf(quarterB, s.number, v);
+    const hizb = Math.ceil(quarter / 4); // 4 quarters per hizb, 60 hizb
+    const page = unitOf(pageB, s.number, v);
+    verseRows.push(`  (${s.number}, ${v}, ${sqlString(text)}, ${juz}, ${hizb}, ${page})`);
+    total++;
+  }
+}
+if (total !== EXPECTED_VERSES) throw new Error(`Built ${total} verses, expected ${EXPECTED_VERSES}`);
+
+// ---------- 4. SQL ----------
 const out = [];
-out.push("-- Generated by scripts/import-quran.mjs. Do not edit by hand.");
+out.push("-- Generated by scripts/import-quran.mjs from Tanzil files (CC BY 3.0). Do not edit by hand.");
 out.push("begin;");
 out.push("insert into surahs (number, name_arabic, name_latin, verse_count, revelation_type) values");
+out.push(surahRows.join(",\n"));
 out.push(
-  [...surahs.values()]
-    .map((s) => `  (${s.number}, '', '', ${s.verses.length}, 'meccan')`)
-    .join(",\n") + "\non conflict (number) do update set verse_count = excluded.verse_count;",
+  "on conflict (number) do update set name_arabic = excluded.name_arabic, name_latin = excluded.name_latin, verse_count = excluded.verse_count, revelation_type = excluded.revelation_type;",
 );
-out.push("-- juz, hizb and page are not in the source file: fill them from a metadata source before insert.");
 out.push("insert into verses (surah_number, number, text_uthmani, juz, hizb, page) values");
-const rows = [];
-for (const s of surahs.values()) {
-  for (const v of s.verses) {
-    rows.push(`  (${s.number}, ${v.number}, ${sqlString(v.text)}, 1, 1, 1)`);
-  }
-}
-out.push(rows.join(",\n") + ";");
+out.push(verseRows.join(",\n"));
+out.push(
+  "on conflict (surah_number, number) do update set text_uthmani = excluded.text_uthmani, juz = excluded.juz, hizb = excluded.hizb, page = excluded.page;",
+);
 out.push("commit;");
 
 writeFileSync(outputPath, out.join("\n") + "\n", "utf8");
-console.log(`OK: ${surahs.size} surahs, ${total} verses -> ${outputPath}`);
-console.log("WARNING: output contains placeholder metadata (juz/hizb/page/names). Do not load it into production.");
+console.log(`OK: ${suras.length} surahs, ${total} verses -> ${outputPath}`);

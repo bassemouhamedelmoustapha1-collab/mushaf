@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { Analytics } from "@vercel/analytics/next";
 import { Amiri, Inter } from "next/font/google";
 import { caveat, interTight } from "./fonts";
 import { RegisterSw } from "../components/pwa/RegisterSw";
@@ -40,6 +41,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body>
         {children}
         <RegisterSw />
+        <Analytics />
       </body>
     </html>
   );

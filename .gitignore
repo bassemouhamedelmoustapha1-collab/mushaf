@@ -22,3 +22,6 @@ __pycache__/
 *.log
 .DS_Store
 Thumbs.db
+
+# Generated Quran seed (rebuild with scripts/import-quran.mjs)
+db/seed/
