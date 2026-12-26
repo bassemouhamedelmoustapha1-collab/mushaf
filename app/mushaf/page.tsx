@@ -1,7 +1,8 @@
 import { AppShell } from "../../components/app/AppShell";
 import { DataNotice } from "../../components/mushaf/DataNotice";
 import { Reveal } from "../../components/motion/Reveal";
-import { HIZB_COUNT, JUZ_COUNT, PAGE_COUNT, SURAH_COUNT, notImportedRepository, surahNumbers } from "../../lib/quran/repository";
+import { HIZB_COUNT, JUZ_COUNT, PAGE_COUNT, SURAH_COUNT } from "../../lib/quran/repository";
+import { getReferenceStatus, listSurahs } from "../../lib/quran/reference";
 
 type Tab = "sourates" | "pages" | "juz" | "hizb";
 const TABS: { id: Tab; label: string; count: number }[] = [
@@ -14,8 +15,9 @@ const TABS: { id: Tab; label: string; count: number }[] = [
 export default async function MushafIndexPage({ searchParams }: { searchParams: Promise<{ vue?: string }> }) {
   const { vue } = await searchParams;
   const tab = TABS.find((t) => t.id === vue) ?? TABS[0]!;
-  const status = await notImportedRepository.status();
+  const status = await getReferenceStatus();
   const ready = status.state === "ready";
+  const surahs = ready && tab.id === "sourates" ? await listSurahs() : [];
 
   return (
     <AppShell active="/mushaf">
@@ -47,20 +49,34 @@ export default async function MushafIndexPage({ searchParams }: { searchParams: 
         </div>
 
         {tab.id === "sourates" ? (
-          <ul className="mt-10 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-            {surahNumbers().map((n) => (
-              <li key={n}>
-                {ready ? (
-                  <a href={`/mushaf/${n}`} className="block rounded-2xl border border-[color:var(--border)] p-4 hover:border-[color:var(--accent)]">
-                    <span className="text-xs text-[color:var(--accent)]">{n}</span>
-                  </a>
-                ) : (
-                  <div className="rounded-2xl border border-dashed border-[color:var(--border)] p-4 text-[color:var(--fg-muted)]/70" aria-disabled="true">
-                    <span className="text-xs">{n}</span>
-                  </div>
-                )}
-              </li>
-            ))}
+          <ul className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {ready
+              ? surahs.map((s) => (
+                  <li key={s.number}>
+                    <a
+                      href={`/mushaf/${s.number}`}
+                      className="flex items-center justify-between rounded-2xl border border-[color:var(--border)] p-4 hover:border-[color:var(--accent)]"
+                    >
+                      <span>
+                        <span className="text-xs text-[color:var(--accent)]">{s.number}</span>
+                        <span className="ms-3 font-medium">{s.nameLatin}</span>
+                        <span className="block text-xs text-[color:var(--fg-muted)]">
+                          {s.verseCount} versets · {s.revelationType === "meccan" ? "Mecquoise" : "Médinoise"}
+                        </span>
+                      </span>
+                      <span lang="ar" className="text-xl" style={{ fontFamily: "var(--font-quran)" }}>
+                        {s.nameArabic}
+                      </span>
+                    </a>
+                  </li>
+                ))
+              : Array.from({ length: SURAH_COUNT }, (_, i) => i + 1).map((n) => (
+                  <li key={n}>
+                    <div className="rounded-2xl border border-dashed border-[color:var(--border)] p-4 text-[color:var(--fg-muted)]/70" aria-disabled="true">
+                      <span className="text-xs">{n}</span>
+                    </div>
+                  </li>
+                ))}
           </ul>
         ) : (
           <p className="mt-10 text-sm text-[color:var(--fg-muted)]">

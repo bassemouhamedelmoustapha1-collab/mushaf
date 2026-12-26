@@ -2,16 +2,20 @@ import { notFound } from "next/navigation";
 import { AppShell } from "../../../components/app/AppShell";
 import { DataNotice } from "../../../components/mushaf/DataNotice";
 import { ReaderSettings } from "../../../components/mushaf/ReaderSettings";
-import { notImportedRepository, parseSurahParam } from "../../../lib/quran/repository";
+import { parseSurahParam } from "../../../lib/quran/repository";
+import { getReferenceStatus, getSurah, getSurahVerses } from "../../../lib/quran/reference";
 
-/** Reader shell for one surah. Text, verses and audio appear once data is imported. */
+export const dynamic = "force-dynamic";
+
+/** Reader for one surah: verified Uthmani text from the imported reference table. */
 export default async function SurahReaderPage({ params }: { params: Promise<{ surah: string }> }) {
   const { surah } = await params;
   const number = parseSurahParam(surah);
   if (number === null) notFound();
 
-  const status = await notImportedRepository.status();
-  const meta = await notImportedRepository.getSurah(number);
+  const status = await getReferenceStatus();
+  const meta = status.state === "ready" ? await getSurah(number) : null;
+  const verses = meta ? await getSurahVerses(number) : [];
 
   return (
     <AppShell active="/mushaf">
@@ -29,8 +33,20 @@ export default async function SurahReaderPage({ params }: { params: Promise<{ su
         </div>
 
         <section aria-label="Texte de la sourate" className="mt-12">
-          {status.state === "ready" && meta ? (
-            <p className="text-center text-sm text-[color:var(--fg-muted)]">Les versets s'afficheront ici.</p>
+          {meta && verses.length > 0 ? (
+            <>
+              <p className="mb-8 text-center text-sm text-[color:var(--fg-muted)]">
+                Texte Uthmani, source : Tanzil (licence CC BY 3.0)
+              </p>
+              <article lang="ar" dir="rtl" className="text-right leading-[2.6]" style={{ fontFamily: "var(--font-quran)", fontSize: "1.7rem" }}>
+                {verses.map((v) => (
+                  <span key={v.number}>
+                    {v.text}{" "}
+                    <span className="text-sm text-[color:var(--fg-muted)]">﴿{v.number}﴾</span>{" "}
+                  </span>
+                ))}
+              </article>
+            </>
           ) : (
             <DataNotice status={status} />
           )}
