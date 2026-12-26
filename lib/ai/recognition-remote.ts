@@ -26,7 +26,8 @@ export function classifyRecognitionStatus(status: number): RecognitionErrorKind 
 
 export function createRemoteRecognition(options: RemoteOptions): RecognitionAdapter {
   const fetchImpl = options.fetchImpl ?? fetch;
-  const timeoutMs = options.timeoutMs ?? 20000;
+  // The first request after a restart downloads and loads the model: allow up to 2 minutes.
+  const timeoutMs = options.timeoutMs ?? 120000;
   const url = `${options.baseUrl.replace(/\/+$/, "")}/v1/recognize`;
 
   return {
