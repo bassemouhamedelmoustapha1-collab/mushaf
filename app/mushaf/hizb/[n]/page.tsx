@@ -4,6 +4,7 @@ import { DataNotice } from "../../../../components/mushaf/DataNotice";
 import { UnitReader } from "../../../../components/mushaf/UnitReader";
 import { HIZB_COUNT, parseRange } from "../../../../lib/quran/repository";
 import { getReferenceStatus, getUnitVerses } from "../../../../lib/quran/reference";
+import { getMyBookmarks, bookmarkKey } from "../../../../lib/quran/bookmarks";
 
 export const dynamic = "force-dynamic";
 
@@ -15,6 +16,8 @@ export default async function HizbReaderPage({ params }: { params: Promise<{ n: 
 
   const status = await getReferenceStatus();
   const verses = status.state === "ready" ? await getUnitVerses("hizb", number) : [];
+  const mine = await getMyBookmarks();
+  const bookmarked = mine.items.map((b) => bookmarkKey(b.surah, b.verse));
 
   return (
     <AppShell active="/mushaf">
@@ -25,7 +28,7 @@ export default async function HizbReaderPage({ params }: { params: Promise<{ n: 
         </header>
         <div className="mt-10">
           {verses.length > 0 ? (
-            <UnitReader kind="hizb" n={number} verses={verses} total={HIZB_COUNT} />
+            <UnitReader kind="hizb" n={number} verses={verses} bookmarked={bookmarked} signedIn={mine.signedIn} total={HIZB_COUNT} />
           ) : (
             <DataNotice status={status} />
           )}

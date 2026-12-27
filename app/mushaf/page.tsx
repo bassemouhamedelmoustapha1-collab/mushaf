@@ -3,6 +3,7 @@ import { DataNotice } from "../../components/mushaf/DataNotice";
 import { Reveal } from "../../components/motion/Reveal";
 import { HIZB_COUNT, JUZ_COUNT, PAGE_COUNT, SURAH_COUNT } from "../../lib/quran/repository";
 import { getReferenceStatus, listSurahs } from "../../lib/quran/reference";
+import { getMyBookmarks } from "../../lib/quran/bookmarks";
 
 type Tab = "sourates" | "pages" | "juz" | "hizb";
 const TABS: { id: Tab; label: string; count: number }[] = [
@@ -18,6 +19,7 @@ export default async function MushafIndexPage({ searchParams }: { searchParams: 
   const status = await getReferenceStatus();
   const ready = status.state === "ready";
   const surahs = ready && tab.id === "sourates" ? await listSurahs() : [];
+  const mine = await getMyBookmarks();
 
   return (
     <AppShell active="/mushaf">
@@ -43,6 +45,29 @@ export default async function MushafIndexPage({ searchParams }: { searchParams: 
             </a>
           ))}
         </nav>
+
+        <section aria-label="Mes marque-pages" className="mt-10 rounded-2xl border border-[color:var(--border)] p-6">
+          <h2 className="font-semibold">Mes marque-pages</h2>
+          {!mine.signedIn ? (
+            <p className="mt-2 text-sm text-[color:var(--fg-muted)]">
+              <a href="/connexion" className="underline">Connectez-vous</a> pour enregistrer vos marque-pages.
+            </p>
+          ) : mine.items.length === 0 ? (
+            <p className="mt-2 text-sm text-[color:var(--fg-muted)]">
+              Aucun marque-page. Cliquez sur le numéro d'un verset pour l'ajouter.
+            </p>
+          ) : (
+            <ul className="mt-3 space-y-2 text-sm">
+              {mine.items.map((b) => (
+                <li key={`${b.surah}-${b.verse}`}>
+                  <a href={`/mushaf/${b.surah}`} className="hover:underline">
+                    {b.surahName} ({b.surah}), verset {b.verse}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         <div className="mt-10">
           <DataNotice status={status} />

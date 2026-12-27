@@ -4,6 +4,8 @@ import { DataNotice } from "../../../components/mushaf/DataNotice";
 import { ReaderSettings } from "../../../components/mushaf/ReaderSettings";
 import { parseSurahParam } from "../../../lib/quran/repository";
 import { getReferenceStatus, getSurah, getSurahVerses } from "../../../lib/quran/reference";
+import { getMyBookmarks } from "../../../lib/quran/bookmarks";
+import { VerseMarker } from "../../../components/mushaf/VerseMarker";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +18,8 @@ export default async function SurahReaderPage({ params }: { params: Promise<{ su
   const status = await getReferenceStatus();
   const meta = status.state === "ready" ? await getSurah(number) : null;
   const verses = meta ? await getSurahVerses(number) : [];
+  const mine = await getMyBookmarks();
+  const marked = new Set(mine.items.filter((b) => b.surah === number).map((b) => b.verse));
 
   return (
     <AppShell active="/mushaf">
@@ -42,7 +46,7 @@ export default async function SurahReaderPage({ params }: { params: Promise<{ su
                 {verses.map((v) => (
                   <span key={v.number}>
                     {v.text}{" "}
-                    <span className="text-sm text-[color:var(--fg-muted)]">﴿{v.number}﴾</span>{" "}
+                    <VerseMarker surah={number} verse={v.number} marked={marked.has(v.number)} signedIn={mine.signedIn} />{" "}
                   </span>
                 ))}
               </article>

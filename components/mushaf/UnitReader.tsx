@@ -1,4 +1,6 @@
 import type { UnitVerse } from "../../lib/quran/reference";
+import { bookmarkKey } from "../../lib/quran/bookmarks";
+import { VerseMarker } from "./VerseMarker";
 
 const LABELS = { page: "Page", juz: "Juz", hizb: "Hizb" } as const;
 
@@ -11,12 +13,17 @@ export function UnitReader({
   n,
   verses,
   total,
+  bookmarked,
+  signedIn,
 }: {
   kind: keyof typeof LABELS;
   n: number;
   verses: UnitVerse[];
   total: number;
+  bookmarked: string[];
+  signedIn: boolean;
 }) {
+  const marks = new Set(bookmarked);
   const prev = n > 1 ? n - 1 : null;
   const next = n < total ? n + 1 : null;
   const base = `/mushaf/${kind}`;
@@ -39,7 +46,12 @@ export function UnitReader({
                 </span>
               ) : null}
               {v.text}{" "}
-              <span className="text-sm text-[color:var(--fg-muted)]">﴿{v.number}﴾</span>{" "}
+              <VerseMarker
+                surah={v.surah}
+                verse={v.number}
+                marked={marks.has(bookmarkKey(v.surah, v.number))}
+                signedIn={signedIn}
+              />{" "}
             </span>
           );
         })}
