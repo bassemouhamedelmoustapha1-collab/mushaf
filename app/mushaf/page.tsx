@@ -78,9 +78,22 @@ export default async function MushafIndexPage({ searchParams }: { searchParams: 
                   </li>
                 ))}
           </ul>
+        ) : ready ? (
+          <ul className="mt-10 grid grid-cols-4 gap-2 sm:grid-cols-6 lg:grid-cols-10">
+            {Array.from({ length: tab.count }, (_, i) => i + 1).map((n) => (
+              <li key={n}>
+                <a
+                  href={`/mushaf/${tab.id === "pages" ? "page" : tab.id}/${n}`}
+                  className="block rounded-xl border border-[color:var(--border)] py-3 text-center text-sm hover:border-[color:var(--accent)]"
+                >
+                  {n}
+                </a>
+              </li>
+            ))}
+          </ul>
         ) : (
           <p className="mt-10 text-sm text-[color:var(--fg-muted)]">
-            La navigation par {tab.label.toLowerCase()} ({tab.count} entrées) sera disponible lorsque les métadonnées seront importées.
+            La navigation par {tab.label.toLowerCase()} apparaîtra une fois le texte chargé.
           </p>
         )}
       </main>

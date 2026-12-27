@@ -84,6 +84,42 @@ export async function getSurahVerses(number: number): Promise<VerseText[]> {
   }));
 }
 
+export type UnitKind = "page" | "juz" | "hizb";
+
+export interface UnitVerse extends VerseText {
+  surah: number;
+  surahName: string;
+}
+
+/** All verses of one page, juz or hizb, in Mushaf order, with their surah name. */
+export async function getUnitVerses(kind: UnitKind, n: number): Promise<UnitVerse[]> {
+  const supabase = await createClient();
+  const [{ data: verses, error }, { data: surahs }] = await Promise.all([
+    supabase
+      .from("verses")
+      .select("surah_number, number, text_uthmani, juz, hizb, page")
+      .eq(kind, n)
+      .order("surah_number")
+      .order("number"),
+    supabase.from("surahs").select("number, name_latin"),
+  ]);
+  if (error || !verses) return [];
+
+  const names = new Map<number, string>();
+  for (const s of (surahs ?? []) as { number: number; name_latin: string }[]) {
+    names.set(s.number, s.name_latin);
+  }
+  return verses.map((v) => ({
+    surah: v.surah_number,
+    surahName: names.get(v.surah_number) ?? "",
+    number: v.number,
+    text: v.text_uthmani,
+    juz: v.juz,
+    hizb: v.hizb,
+    page: v.page,
+  }));
+}
+
 interface SurahRow {
   number: number;
   name_arabic: string;
